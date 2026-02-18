@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${batch.batchId} + ' - Batch Details'">Batch Details</title>
+    <link rel="stylesheet" href="/webjars/bootstrap/5.3.2/css/bootstrap.min.css">
+    <style>
+        .btn-control {
+            margin-right: 5px;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="/">
+                <span class="me-2">📊</span>Batch Monitoring
+            </a>
+        </div>
+    </nav>
+
+    <div class="container-fluid mt-4">
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="/">Dashboard</a></li>
+                <li class="breadcrumb-item active" th:text="${batch.batchId}"></li>
+            </ol>
+        </nav>
+
+        <div class="row">
+            <div class="col-md-8">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h4 class="mb-0" th:text="${batch.batchId}"></h4>
+                        <span class="badge" 
+                              th:classappend="${batch.overallStatus == 'HEALTHY'} ? 'bg-success' : (${batch.overallStatus == 'DEGRADED'} ? 'bg-warning' : 'bg-danger')"
+                              th:text="${batch.overallStatus}"></span>
+                    </div>
+                    <div class="card-body">
+                        <div class="row mb-4">
+                            <div class="col-md-6">
+                                <h6>Capabilities</h6>
+                                <div th:each="cap : ${batch.capabilities}">
+                                    <span class="badge bg-secondary me-1" th:text="${cap}"></span>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <h6>Jobs</h6>
+                                <ul class="list-unstyled">
+                                    <li th:each="job : ${batch.jobNames}" th:text="${job}"></li>
+                                </ul>
+                            </div>
+                        </div>
+
+                        <h5>Instances</h5>
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>Instance ID</th>
+                                    <th>Host:Port</th>
+                                    <th>Status</th>
+                                    <th>Memory</th>
+                                    <th>CPU</th>
+                                    <th>Last Heartbeat</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr th:each="instance : ${batch.instances}">
+                                    <td><code th:text="${#strings.substring(instance.instanceId, 0, 8)} + '...'"></code></td>
+                                    <td th:text="${instance.host} + ':' + ${instance.port}"></td>
+                                    <td>
+                                        <span class="badge" 
+                                              th:classappend="${instance.status == 'RUNNING'} ? 'bg-success' : 'bg-danger'"
+                                              th:text="${instance.status}"></span>
+                                    </td>
+                                    <td>
+                                        <span th:if="${instance.heapUsedBytes != null}"
+                                              th:text="${#numbers.formatDecimal(instance.heapUsedBytes / 1048576, 0, 0)} + ' / ' + ${#numbers.formatDecimal(instance.heapMaxBytes / 1048576, 0, 0)} + ' MB'"></span>
+                                    </td>
+                                    <td th:text="${instance.cpuUsage != null} ? ${#numbers.formatDecimal(instance.cpuUsage, 0, 2)} : '-'"></td>
+                                    <td class="text-muted small" th:text="${instance.lastHeartbeat != null} ? ${#temporals.format(instance.lastHeartbeat, 'HH:mm:ss')} : '-'"></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="card">
+                    <div class="card-header">
+                        <h5 class="mb-0">Statistics</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row text-center">
+                            <div class="col-6 mb-3">
+                                <div class="h4" th:text="${stats.totalExecutions}">0</div>
+                                <small class="text-muted">Total Executions</small>
+                            </div>
+                            <div class="col-6 mb-3">
+                                <div class="h4 text-success" th:text="${stats.completedCount}">0</div>
+                                <small class="text-muted">Completed</small>
+                            </div>
+                            <div class="col-6 mb-3">
+                                <div class="h4 text-danger" th:text="${stats.failedCount}">0</div>
+                                <small class="text-muted">Failed</small>
+                            </div>
+                            <div class="col-6 mb-3">
+                                <div class="h4" th:text="${#numbers.formatDecimal(stats.successRate, 0, 1)} + '%'">0%</div>
+                                <small class="text-muted">Success Rate</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card mt-3">
+                    <div class="card-header">
+                        <h5 class="mb-0">Info</h5>
+                    </div>
+                    <div class="card-body">
+                        <dl class="row mb-0">
+                            <dt class="col-sm-5">First Registered</dt>
+                            <dd class="col-sm-7" th:text="${#temporals.format(batch.firstRegisteredAt, 'yyyy-MM-dd HH:mm')}"></dd>
+                            <dt class="col-sm-5">Last Seen</dt>
+                            <dd class="col-sm-7" th:text="${#temporals.format(batch.lastSeenAt, 'yyyy-MM-dd HH:mm')}"></dd>
+                        </dl>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Control Panel -->
+        <div class="card mt-4">
+            <div class="card-header">
+                <h5 class="mb-0">Control Panel</h5>
+            </div>
+            <div class="card-body">
+                <p class="text-muted">Control batch instances and manage job executions</p>
+                <div class="d-flex flex-wrap gap-2">
+                    <div th:each="instance : ${batch.instances}" class="me-3">
+                        <strong>Instance <code th:text="${#strings.substring(instance.instanceId, 0, 8)} + '...'"></code>:</strong>
+                        <button class="btn btn-sm btn-warning btn-control pause-btn"
+                                th:attr="data-batch-id=${batch.batchId},data-instance-id=${instance.instanceId}">
+                            ⏸ Pause
+                        </button>
+                        <button class="btn btn-sm btn-success btn-control resume-btn"
+                                th:attr="data-batch-id=${batch.batchId},data-instance-id=${instance.instanceId}">
+                            ▶ Resume
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Execution History -->
+        <div class="card mt-4">
+            <div class="card-header">
+                <h5 class="mb-0">Execution History</h5>
+            </div>
+            <div class="card-body">
+                <div id="executionHistory">
+                    <p class="text-muted">Loading execution history...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Confirmation Modal -->
+    <div class="modal fade" id="confirmModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modalTitle">Confirm Action</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body" id="modalMessage"></div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-danger" id="confirmBtn">Confirm</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notifications -->
+    <div class="toast-container position-fixed top-0 end-0 p-3">
+        <div id="successToast" class="toast align-items-center text-white bg-success border-0" role="alert">
+            <div class="d-flex">
+                <div class="toast-body" id="successMessage"></div>
+                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+            </div>
+        </div>
+        <div id="errorToast" class="toast align-items-center text-white bg-danger border-0" role="alert">
+            <div class="d-flex">
+                <div class="toast-body" id="errorMessage"></div>
+                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/webjars/bootstrap/5.3.2/js/bootstrap.bundle.min.js"></script>
+    <script th:inline="javascript">
+        const batchId = /*[[${batch.batchId}]]*/ '';
+        let confirmCallback = null;
+
+        // Initialize Bootstrap components
+        const confirmModalEl = document.getElementById('confirmModal');
+        const confirmModal = new bootstrap.Modal(confirmModalEl);
+        const successToast = new bootstrap.Toast(document.getElementById('successToast'));
+        const errorToast = new bootstrap.Toast(document.getElementById('errorToast'));
+
+        // Modal confirmation handler
+        document.getElementById('confirmBtn').addEventListener('click', () => {
+            if (confirmCallback) {
+                confirmCallback();
+                confirmCallback = null;
+            }
+            confirmModal.hide();
+        });
+
+        function showConfirmModal(title, message, callback) {
+            document.getElementById('modalTitle').textContent = title;
+            document.getElementById('modalMessage').textContent = message;
+            confirmCallback = callback;
+            confirmModal.show();
+        }
+
+        function showSuccess(message) {
+            document.getElementById('successMessage').textContent = message;
+            successToast.show();
+        }
+
+        function showError(message) {
+            document.getElementById('errorMessage').textContent = message;
+            errorToast.show();
+        }
+
+        // Control functions
+        function stopJob(batchId, executionId) {
+            showConfirmModal(
+                'Stop Job',
+                `Are you sure you want to stop job execution ${executionId}? This action cannot be undone.`,
+                () => {
+                    fetch(`/api/batches/${batchId}/jobs/${executionId}/stop`, { method: 'POST' })
+                        .then(response => response.json())
+                        .then(result => {
+                            if (result.success) {
+                                showSuccess(result.message);
+                                setTimeout(() => loadExecutionHistory(), 1000);
+                            } else {
+                                showError(result.message);
+                            }
+                        })
+                        .catch(error => showError('Error stopping job: ' + error.message));
+                }
+            );
+        }
+
+        function restartJob(batchId, executionId) {
+            showConfirmModal(
+                'Restart Job',
+                `Are you sure you want to restart job execution ${executionId}?`,
+                () => {
+                    fetch(`/api/batches/${batchId}/jobs/${executionId}/restart`, { method: 'POST' })
+                        .then(response => response.json())
+                        .then(result => {
+                            if (result.success) {
+                                showSuccess(result.message);
+                                setTimeout(() => loadExecutionHistory(), 1000);
+                            } else {
+                                showError(result.message);
+                            }
+                        })
+                        .catch(error => showError('Error restarting job: ' + error.message));
+                }
+            );
+        }
+
+        function abandonJob(batchId, executionId) {
+            showConfirmModal(
+                'Abandon Job',
+                `Are you sure you want to abandon job execution ${executionId}? This will mark it as abandoned and it cannot be restarted.`,
+                () => {
+                    fetch(`/api/batches/${batchId}/jobs/${executionId}/abandon`, { method: 'POST' })
+                        .then(response => response.json())
+                        .then(result => {
+                            if (result.success) {
+                                showSuccess(result.message);
+                                setTimeout(() => loadExecutionHistory(), 1000);
+                            } else {
+                                showError(result.message);
+                            }
+                        })
+                        .catch(error => showError('Error abandoning job: ' + error.message));
+                }
+            );
+        }
+
+        function pauseInstance(batchId, instanceId) {
+            showConfirmModal(
+                'Pause Instance',
+                `Are you sure you want to pause instance ${instanceId.substring(0, 8)}...? Running jobs will pause at the next safe point.`,
+                () => {
+                    fetch(`/api/batches/${batchId}/instances/${instanceId}/pause`, { method: 'POST' })
+                        .then(response => response.json())
+                        .then(result => {
+                            if (result.success) {
+                                showSuccess(result.message);
+                            } else {
+                                showError(result.message);
+                            }
+                        })
+                        .catch(error => showError('Error pausing instance: ' + error.message));
+                }
+            );
+        }
+
+        function resumeInstance(batchId, instanceId) {
+            fetch(`/api/batches/${batchId}/instances/${instanceId}/resume`, { method: 'POST' })
+                .then(response => response.json())
+                .then(result => {
+                    if (result.success) {
+                        showSuccess(result.message);
+                    } else {
+                        showError(result.message);
+                    }
+                })
+                .catch(error => showError('Error resuming instance: ' + error.message));
+        }
+
+        // Load execution history
+        function loadExecutionHistory() {
+            fetch(`/api/batches/${batchId}/executions?size=20`)
+            .then(response => response.json())
+            .then(page => {
+                const container = document.getElementById('executionHistory');
+                if (page.content.length === 0) {
+                    container.innerHTML = '<p class="text-muted">No executions found</p>';
+                    return;
+                }
+
+                let html = `
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th>Job Name</th>
+                                <th>Execution ID</th>
+                                <th>Status</th>
+                                <th>Start Time</th>
+                                <th>Elapsed</th>
+                                <th>Total Processed</th>
+                                <th>Read/Write/Skip</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                `;
+
+                page.content.forEach(exec => {
+                    const statusClass = exec.status === 'COMPLETED' ? 'success' :
+                                       exec.status === 'FAILED' ? 'danger' :
+                                       exec.status === 'STARTED' ? 'primary' :
+                                       exec.status === 'STOPPED' ? 'warning' :
+                                       exec.status === 'ABANDONED' ? 'secondary' : 'secondary';
+
+                    // Determine which action buttons to show
+                    let actions = '';
+                    if (exec.status === 'STARTED') {
+                        actions = `
+                            <button class="btn btn-sm btn-danger" onclick="stopJob('${batchId}', ${exec.executionId})">Stop</button>
+                            <button class="btn btn-sm btn-secondary" onclick="abandonJob('${batchId}', ${exec.executionId})">Abandon</button>
+                        `;
+                    } else if (exec.status === 'FAILED' || exec.status === 'STOPPED') {
+                        actions = `
+                            <button class="btn btn-sm btn-primary" onclick="restartJob('${batchId}', ${exec.executionId})">Restart</button>
+                        `;
+                    }
+
+                    const readCount = exec.readCount || 0;
+                    const writeCount = exec.writeCount || 0;
+                    const skipCount = exec.skipCount || 0;
+                    const processedCount = writeCount > 0 ? writeCount : Math.max(readCount - skipCount, 0);
+
+                    html += `
+                        <tr>
+                            <td>${exec.jobName}</td>
+                            <td><code>${exec.executionId}</code></td>
+                            <td><span class="badge bg-${statusClass}">${exec.status}</span></td>
+                            <td class="small">${new Date(exec.startTime).toLocaleString()}</td>
+                            <td class="small">${exec.elapsedTimeMs ? formatDuration(exec.elapsedTimeMs) : '-'}</td>
+                            <td class="small fw-semibold">${processedCount}</td>
+                            <td class="small">${readCount} / ${writeCount} / ${skipCount}</td>
+                            <td>${actions}</td>
+                        </tr>
+                    `;
+                });
+
+                html += '</tbody></table>';
+                container.innerHTML = html;
+            })
+            .catch(error => {
+                console.error('Error loading execution history:', error);
+                const container = document.getElementById('executionHistory');
+                container.innerHTML = '<p class="text-danger">Error loading execution history</p>';
+            });
+        }
+
+        function formatDuration(ms) {
+            const seconds = Math.floor(ms / 1000);
+            const minutes = Math.floor(seconds / 60);
+            const hours = Math.floor(minutes / 60);
+            if (hours > 0) return `${hours}h ${minutes % 60}m`;
+            if (minutes > 0) return `${minutes}m ${seconds % 60}s`;
+            return `${seconds}s`;
+        }
+
+        // Add event listeners for pause/resume buttons
+        document.addEventListener('DOMContentLoaded', () => {
+            // Pause buttons
+            document.querySelectorAll('.pause-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const bId = this.dataset.batchId;
+                    const instanceId = this.dataset.instanceId;
+                    pauseInstance(bId, instanceId);
+                });
+            });
+
+            // Resume buttons
+            document.querySelectorAll('.resume-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const bId = this.dataset.batchId;
+                    const instanceId = this.dataset.instanceId;
+                    resumeInstance(bId, instanceId);
+                });
+            });
+        });
+
+        // Load execution history on page load
+        loadExecutionHistory();
+    </script>
+</body>
+</html>

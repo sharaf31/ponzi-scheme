@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Batch Monitoring Dashboard</title>
+    <link rel="stylesheet" href="/webjars/bootstrap/5.3.2/css/bootstrap.min.css">
+    <style>
+        .status-healthy { color: #198754; }
+        .status-degraded { color: #ffc107; }
+        .status-down { color: #dc3545; }
+        .job-card { transition: all 0.3s ease; }
+        .job-card.running { border-left: 4px solid #0d6efd; }
+        .job-card.completed { border-left: 4px solid #198754; }
+        .job-card.failed { border-left: 4px solid #dc3545; }
+        .metric-value { font-size: 1.5rem; font-weight: bold; }
+        .elapsed-time { font-family: monospace; }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="/">
+                <span class="me-2">📊</span>Batch Monitoring
+            </a>
+            <span class="navbar-text" id="connectionStatus">
+                <span class="badge bg-secondary">Connecting...</span>
+            </span>
+        </div>
+    </nav>
+
+    <div class="container-fluid mt-4">
+        <!-- Summary Cards -->
+        <div class="row mb-4">
+            <div class="col-md-3">
+                <div class="card">
+                    <div class="card-body text-center">
+                        <h6 class="card-subtitle mb-2 text-muted">Registered Batches</h6>
+                        <p class="metric-value" id="totalBatches" th:text="${#lists.size(batches)}">0</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card">
+                    <div class="card-body text-center">
+                        <h6 class="card-subtitle mb-2 text-muted">Running Jobs</h6>
+                        <p class="metric-value text-primary" id="runningJobsCount" th:text="${#lists.size(runningJobs)}">0</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card">
+                    <div class="card-body text-center">
+                        <h6 class="card-subtitle mb-2 text-muted">Healthy Instances</h6>
+                        <p class="metric-value text-success" id="healthyInstances">-</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card">
+                    <div class="card-body text-center">
+                        <h6 class="card-subtitle mb-2 text-muted">Alerts</h6>
+                        <p class="metric-value text-danger" id="alertCount">0</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <!-- Registered Batches -->
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">Registered Batches</h5>
+                        <button class="btn btn-sm btn-outline-primary" onclick="refreshBatches()">
+                            🔄 Refresh
+                        </button>
+                    </div>
+                    <div class="card-body">
+                        <table class="table table-hover" id="batchesTable">
+                            <thead>
+                                <tr>
+                                    <th>Batch ID</th>
+                                    <th>Instances</th>
+                                    <th>Status</th>
+                                    <th>Last Seen</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="batchesBody">
+                                <tr th:each="batch : ${batches}">
+                                    <td>
+                                        <a th:href="@{/batches/{id}(id=${batch.batchId})}" th:text="${batch.batchId}"></a>
+                                    </td>
+                                    <td>
+                                        <span th:text="${batch.runningInstanceCount}"></span> / 
+                                        <span th:text="${batch.instanceCount}"></span>
+                                    </td>
+                                    <td>
+                                        <span class="badge" 
+                                              th:classappend="${batch.overallStatus == 'HEALTHY'} ? 'bg-success' : (${batch.overallStatus == 'DEGRADED'} ? 'bg-warning' : 'bg-danger')"
+                                              th:text="${batch.overallStatus}"></span>
+                                    </td>
+                                    <td class="text-muted small" th:text="${#temporals.format(batch.lastSeenAt, 'HH:mm:ss')}"></td>
+                                    <td>
+                                        <a th:href="@{/batches/{id}(id=${batch.batchId})}" class="btn btn-sm btn-outline-secondary">View</a>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Live Jobs -->
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header">
+                        <h5 class="mb-0">🔴 Live Jobs</h5>
+                    </div>
+                    <div class="card-body" id="liveJobsContainer">
+                        <div th:if="${#lists.isEmpty(runningJobs)}" class="text-center text-muted py-4">
+                            No jobs currently running
+                        </div>
+                        <div th:each="job : ${runningJobs}" class="job-card card mb-2 running" th:id="'live-job-' + ${job.executionId}">
+                            <div class="card-body py-2">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <strong th:text="${job.jobName}"></strong>
+                                        <small class="text-muted ms-2" th:text="${job.batchId}"></small>
+                                    </div>
+                                    <span class="badge bg-primary">Running</span>
+                                </div>
+                                <div class="small text-muted mt-1">
+                                    Started: <span th:text="${#temporals.format(job.startTime, 'HH:mm:ss')}"></span>
+                                    | Elapsed: <span class="elapsed-time" th:data-start="${job.startTime}">--:--:--</span>
+                                </div>
+                                <div class="progress mt-2" style="height: 4px;">
+                                    <div class="progress-bar progress-bar-striped progress-bar-animated" style="width: 50%"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Recent Completions -->
+                <div class="card mt-3">
+                    <div class="card-header">
+                        <h5 class="mb-0">Recent Completions</h5>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="list-group list-group-flush" id="recentCompletions">
+                            <div class="list-group-item text-center text-muted">
+                                Waiting for job completions...
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Recent Control Commands -->
+                <div class="card mt-3">
+                    <div class="card-header">
+                        <h5 class="mb-0">⚙️ Recent Control Commands</h5>
+                    </div>
+                    <div class="card-body p-0">
+                        <table class="table table-sm mb-0" id="commandHistoryTable">
+                            <thead>
+                                <tr>
+                                    <th>Time</th>
+                                    <th>Batch</th>
+                                    <th>Command</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="commandHistoryBody">
+                                <tr>
+                                    <td colspan="4" class="text-center text-muted">
+                                        No control commands yet
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/webjars/sockjs-client/1.5.1/sockjs.min.js"></script>
+    <script src="/webjars/stomp-websocket/2.3.4/stomp.min.js"></script>
+    <script>
+        let stompClient = null;
+
+        function connect() {
+            const socket = new SockJS('/ws');
+            stompClient = Stomp.over(socket);
+            stompClient.debug = null; // Disable debug logs
+
+            stompClient.connect({}, function(frame) {
+                document.getElementById('connectionStatus').innerHTML = 
+                    '<span class="badge bg-success">Connected</span>';
+
+                // Subscribe to batch registrations
+                stompClient.subscribe('/topic/batches/registered', function(message) {
+                    const data = JSON.parse(message.body);
+                    console.log('Batch registered:', data);
+                    refreshBatches();
+                });
+
+                // Subscribe to job starts
+                stompClient.subscribe('/topic/jobs/started', function(message) {
+                    const job = JSON.parse(message.body);
+                    addLiveJob(job);
+                });
+
+                // Subscribe to job completions
+                stompClient.subscribe('/topic/jobs/completed', function(message) {
+                    const job = JSON.parse(message.body);
+                    removeLiveJob(job.executionId);
+                    addRecentCompletion(job);
+                });
+
+                // Subscribe to control command updates
+                stompClient.subscribe('/topic/commands/recent', function(message) {
+                    const data = JSON.parse(message.body);
+                    loadCommandHistory();
+                });
+            }, function(error) {
+                document.getElementById('connectionStatus').innerHTML = 
+                    '<span class="badge bg-danger">Disconnected</span>';
+                setTimeout(connect, 5000);
+            });
+        }
+
+        function addLiveJob(job) {
+            const container = document.getElementById('liveJobsContainer');
+            const existingEmpty = container.querySelector('.text-center.text-muted');
+            if (existingEmpty) existingEmpty.remove();
+
+            const html = `
+                <div class="job-card card mb-2 running" id="live-job-${job.executionId}">
+                    <div class="card-body py-2">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <strong>${job.jobName}</strong>
+                                <small class="text-muted ms-2">${job.batchId}</small>
+                            </div>
+                            <span class="badge bg-primary">Running</span>
+                        </div>
+                        <div class="small text-muted mt-1">
+                            Started: ${new Date(job.startTime).toLocaleTimeString()}
+                            | Elapsed: <span class="elapsed-time" data-start="${job.startTime}">00:00:00</span>
+                        </div>
+                        <div class="progress mt-2" style="height: 4px;">
+                            <div class="progress-bar progress-bar-striped progress-bar-animated" style="width: 50%"></div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            container.insertAdjacentHTML('afterbegin', html);
+            updateRunningCount(1);
+        }
+
+        function removeLiveJob(executionId) {
+            const element = document.getElementById('live-job-' + executionId);
+            if (element) {
+                element.remove();
+                updateRunningCount(-1);
+            }
+        }
+
+        function addRecentCompletion(job) {
+            const container = document.getElementById('recentCompletions');
+            const waiting = container.querySelector('.text-muted');
+            if (waiting) waiting.remove();
+
+            const statusClass = job.status === 'COMPLETED' ? 'success' : 'danger';
+            const statusIcon = job.status === 'COMPLETED' ? '✅' : '❌';
+
+            const html = `
+                <div class="list-group-item d-flex justify-content-between align-items-center">
+                    <div>
+                        <span class="me-2">${statusIcon}</span>
+                        <strong>${job.jobName}</strong>
+                        <small class="text-muted ms-2">${job.batchId}</small>
+                    </div>
+                    <div class="text-end">
+                        <span class="badge bg-${statusClass}">${job.status}</span>
+                        <small class="text-muted ms-2">${formatDuration(job.elapsedTimeMs)}</small>
+                    </div>
+                </div>
+            `;
+            container.insertAdjacentHTML('afterbegin', html);
+
+            // Keep only last 10
+            while (container.children.length > 10) {
+                container.lastChild.remove();
+            }
+        }
+
+        function updateRunningCount(delta) {
+            const el = document.getElementById('runningJobsCount');
+            el.textContent = parseInt(el.textContent) + delta;
+        }
+
+        function formatDuration(ms) {
+            const seconds = Math.floor(ms / 1000);
+            const minutes = Math.floor(seconds / 60);
+            const hours = Math.floor(minutes / 60);
+            return `${String(hours).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+        }
+
+        function refreshBatches() {
+            fetch('/api/batches')
+                .then(response => response.json())
+                .then(batches => {
+                    document.getElementById('totalBatches').textContent = batches.length;
+                    // Could also refresh the table here
+                });
+        }
+
+        function loadCommandHistory() {
+            fetch('/api/batches/commands/recent?size=10')
+                .then(response => response.json())
+                .then(page => {
+                    const tbody = document.getElementById('commandHistoryBody');
+                    if (page.content.length === 0) {
+                        tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted">No control commands yet</td></tr>';
+                        return;
+                    }
+
+                    let html = '';
+                    page.content.forEach(cmd => {
+                        const statusClass = cmd.status === 'SUCCESS' ? 'success' :
+                                          cmd.status === 'FAILED' ? 'danger' :
+                                          cmd.status === 'TIMEOUT' ? 'warning' : 'secondary';
+                        const time = new Date(cmd.createdAt).toLocaleTimeString();
+                        html += `
+                            <tr>
+                                <td class="small">${time}</td>
+                                <td class="small">${cmd.batchId}</td>
+                                <td class="small">${cmd.type}</td>
+                                <td><span class="badge bg-${statusClass}">${cmd.status}</span></td>
+                            </tr>
+                        `;
+                    });
+                    tbody.innerHTML = html;
+                })
+                .catch(error => {
+                    console.error('Error loading command history:', error);
+                });
+        }
+
+        // Update elapsed times every second
+        setInterval(function() {
+            document.querySelectorAll('.elapsed-time').forEach(function(el) {
+                const start = new Date(el.dataset.start);
+                const elapsed = Date.now() - start.getTime();
+                el.textContent = formatDuration(elapsed);
+            });
+        }, 1000);
+
+        // Connect on page load
+        connect();
+
+        // Load command history on page load
+        loadCommandHistory();
+    </script>
+</body>
+</html>

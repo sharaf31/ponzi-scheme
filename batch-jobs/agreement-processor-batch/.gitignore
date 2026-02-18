@@ -1,0 +1,34 @@
+# Compiled class files
+*.class
+target/
+
+# Log files
+*.log
+logs/
+
+# IDE specific files
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+
+# OS specific
+.DS_Store
+Thumbs.db
+
+# Application specific
+input/*.csv
+!input/sample-agreements.csv
+
+# Sensitive configuration
+application.properties
+!application.properties.template
+application-prod.yml
+application-prod.properties
+
+# Temporary files
+*.tmp
+*.swp
+*~

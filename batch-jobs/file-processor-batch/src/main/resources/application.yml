@@ -1,0 +1,75 @@
+spring:
+  application:
+    name: file-processor-batch
+
+  datasource:
+    url: jdbc:h2:file:./data/batch-db;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+
+  # PostgreSQL configuration (uncomment for production)
+  # datasource:
+  #   url: jdbc:postgresql://localhost:5432/batchdb
+  #   username: ${DB_USER:batch}
+  #   password: ${DB_PASSWORD:batch}
+  #   driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+
+  batch:
+    jdbc:
+      initialize-schema: always
+    job:
+      enabled: false  # Disable auto-start, jobs triggered by file watcher
+
+  mail:
+    host: ${SMTP_HOST:localhost}
+    port: ${SMTP_PORT:25}
+
+server:
+  port: 8081
+
+# Batch Platform Configuration
+batch:
+  registry:
+    enabled: true
+    admin-url: http://localhost:8080
+    heartbeat-interval: 30000
+
+  file:
+    drop:
+      directory: /tmp/batch/input
+    watcher:
+      enabled: true
+
+  splunk:
+    enabled: true
+    forwarding-mode: file
+    log-directory: /var/log/batch/splunk
+    sourcetype: batch:file-processor
+
+  notification:
+    enabled: true
+    notify-on-failure: true
+    notify-on-success: false
+    recipients:
+      - batch-alerts@example.com
+    dashboard-url: http://localhost:8080
+
+  retry:
+    max-retries: 3
+    initial-interval: 1s
+    multiplier: 2.0
+    max-interval: 30s
+    skip-limit: 100
+
+# Logging
+logging:
+  level:
+    com.bank.batch: INFO
+    org.springframework.batch: INFO
+  file:
+    name: /var/log/batch/file-processor-batch.log

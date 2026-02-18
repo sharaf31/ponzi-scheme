@@ -1,0 +1,106 @@
+# Agreement Processor Batch - Application Properties Template
+# Copy this to application.properties and customize as needed
+
+# =========================================
+# Spring Application
+# =========================================
+spring.application.name=agreement-processor-batch
+sp
+
+# =========================================
+# Database Configuration
+# =========================================
+spring.datasource.url=jdbc:postgresql://localhost:5432/appdb?currentSchema=drum
+spring.datasource.username=admin
+spring.datasource.password=admin123
+spring.datasource.driver-class-name=org.postgresql.Driver
+
+# HikariCP Connection Pool
+spring.datasource.hikari.maximum-pool-size=10
+spring.datasource.hikari.minimum-idle=5
+spring.datasource.hikari.connection-timeout=30000
+spring.datasource.hikari.idle-timeout=600000
+spring.datasource.hikari.max-lifetime=1800000
+
+# =========================================
+# JPA/Hibernate Configuration
+# =========================================
+spring.jpa.hibernate.ddl-auto=update
+spring.jpa.show-sql=true
+spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.PostgreSQLDialect
+spring.jpa.properties.hibernate.format_sql=true
+spring.jpa.properties.hibernate.default_schema=drum
+
+# =========================================
+# Spring Batch Configuration
+# =========================================
+spring.batch.job.enabled=true
+spring.batch.jdbc.initialize-schema=always
+spring.batch.jdbc.table-prefix=drum.BATCH_
+
+# =========================================
+# Kafka Configuration
+# =========================================
+spring.kafka.bootstrap-servers=localhost:9094
+
+# Producer Configuration
+spring.kafka.producer.key-serializer=org.apache.kafka.common.serialization.StringSerializer
+spring.kafka.producer.value-serializer=org.apache.kafka.common.serialization.StringSerializer
+spring.kafka.producer.acks=all
+spring.kafka.producer.retries=3
+spring.kafka.producer.properties.linger.ms=1
+spring.kafka.producer.properties.batch.size=16384
+
+# Kafka Template
+spring.kafka.template.default-topic=agreement-records
+
+# =========================================
+# Batch Processing Configuration
+# =========================================
+batch.input.directory=./input
+batch.input.file-pattern=*.csv
+batch.input.watcher.enabled=true
+batch.input.watcher.scan-interval-ms=5000
+batch.input.watcher.running-stale-minutes=2
+
+batch.processing.chunk-size=100
+batch.processing.thread-pool-size=5
+batch.processing.concurrent-threads=4
+
+# =========================================
+# Notification Configuration
+# =========================================
+batch.notification.enabled=true
+batch.notification.email.enabled=false
+batch.notification.email.recipients=admin@example.com
+batch.notification.log.enabled=true
+
+# =========================================
+# API Configuration
+# =========================================
+# Time API
+api.timezone.url=https://time.now/developer/api/timezone/Europe/London
+api.timezone.connect-timeout=5000
+api.timezone.read-timeout=10000
+
+# Generate API
+api.generate.url=http://localhost:7070/api/generate
+api.generate.connect-timeout=5000
+api.generate.read-timeout=10000
+
+# =========================================
+# Kafka Topics
+# =========================================
+kafka.topics.agreement-records=agreement-records
+kafka.topics.dead-letter=agreement-dlq
+
+# =========================================
+# Logging Configuration
+# =========================================
+logging.level.com.bank.batch=DEBUG
+logging.level.org.springframework.batch=INFO
+logging.level.org.springframework.kafka=INFO
+logging.level.org.hibernate.SQL=DEBUG
+logging.level.org.hibernate.type.descriptor.sql.BasicBinder=TRACE
+
+logging.pattern.console=%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n

@@ -1,0 +1,116 @@
+server:
+  port: 8082
+  tomcat:
+    connection-timeout: 30000
+    threads:
+      max: 200
+      min-spare: 10
+    accept-count: 100
+    max-connections: 10000
+
+spring:
+  application:
+    name: agreement-processor-batch
+
+  main:
+    allow-bean-definition-overriding: true
+
+  datasource:
+    url: jdbc:postgresql://localhost:5432/appdb?currentSchema=drum
+    username: admin
+    password: admin123
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 5
+      connection-timeout: 30000
+      validation-timeout: 5000
+      max-lifetime: 1200000
+      keepalive-time: 300000
+      connection-test-query: SELECT 1
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
+        default_schema: drum
+
+  batch:
+    job:
+      enabled: false
+    jdbc:
+      initialize-schema: always
+      table-prefix: drum.BATCH_
+
+  kafka:
+    bootstrap-servers: localhost:9094
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+      retries: 3
+      properties:
+        linger.ms: 1
+        batch.size: 16384
+    template:
+      default-topic: agreement-records
+
+# Batch Configuration
+batch:
+  registry:
+    enabled: true
+    admin-url: http://localhost:8080
+    heartbeat-interval: 30s
+    connect-timeout: 5s
+    read-timeout: 10s
+
+  input:
+    directory: ./input
+    file-pattern: "*.csv"
+    watcher:
+      enabled: true
+      scan-interval-ms: 5000
+      running-stale-minutes: 2
+
+  processing:
+    chunk-size: 100
+    thread-pool-size: 5
+    concurrent-threads: 4
+
+  notification:
+    enabled: true
+    email:
+      enabled: false
+      recipients: admin@example.com
+    log:
+      enabled: true
+
+# API Configuration
+api:
+  timezone:
+    url: https://time.now/developer/api/timezone/Europe/London
+    connect-timeout: 5000
+    read-timeout: 10000
+
+  generate:
+    url: http://localhost:7070/api/generate
+    connect-timeout: 5000
+    read-timeout: 10000
+
+# Kafka Topic Configuration
+kafka:
+  topics:
+    agreement-records: agreement-records
+    dead-letter: agreement-dlq
+
+logging:
+  level:
+    com.bank.batch: DEBUG
+    org.springframework.batch: DEBUG
+    org.springframework.kafka: INFO
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} - %msg%n"
